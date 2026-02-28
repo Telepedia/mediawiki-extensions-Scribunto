@@ -107,4 +107,18 @@ class JavaScriptEngine extends ScribuntoEngineBase {
 	{
 		$software['[https://bellard.org/quickjs/ QuickJS]'] = 'POC (LuaStandalone style)';
 	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getCodeEditorLanguage(): string {
+		return 'javascript';
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function getGeSHiLanguage(): false|string {
+		return 'javascript';
+	}
 }
