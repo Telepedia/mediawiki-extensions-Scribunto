@@ -60,20 +60,23 @@ class JavascriptModule extends ScribuntoModuleBase {
 			// we hit $response['type'] === 'return'
 			elseif ( $response['type'] === 'call' ) {
 				$func = $response['func'];
+				$res = null;
 
 				if ( $func === 'getParentArgs' ) {
 					$parentFrame = $frame->parent;
-				}
 
-				$parentArgs = [];
+					$res = [];
 
-				if ( $parentFrame ) {
-					$parentArgs = $parentFrame->getArguments();
+					if ( $parentFrame ) {
+						$res = $parentFrame->getArguments();
+					}
+				} elseif ( $func === 'getTitle' ) {
+					$res = $frame->getTitle()->getPrefixedText();
 				}
 
 				$engine->send( [
 					'status' => 'ok',
-					'result' => $parentArgs
+					'result' => $res
 				] );
 			} else {
 				$engine->send( [

@@ -51,7 +51,27 @@ function main() {
 						return {
 							args: mwResponse.result || {}
 						};
-					}
+					},
+
+					// lua frame:getTitle()
+					getTitle: function() {
+						let callRequest = JSON.stringify( {
+							type: "call",
+							func: "getTitle"
+						} );
+
+						std.out.printf( "%s\n", callRequest );
+						std.out.flush();
+
+						let mwResponseLine = std.in.getline();
+						let mwResponse = JSON.parse( mwResponseLine );
+
+						if ( mwResponse.status === "error" ) {
+							throw new Error( mwResponse.error );
+						}
+
+						return mwResponse.result;
+					},
 				};
 
 				result = exports[ request.function ]( frame );
