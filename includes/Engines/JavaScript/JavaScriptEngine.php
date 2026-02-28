@@ -37,7 +37,7 @@ class JavaScriptEngine extends ScribuntoEngineBase {
 			2 => ['pipe', 'w'], // stderr
 		];
 
-		$quickJS = __DIR__ . "/qjs-linux";
+		$quickJS = __DIR__ . "/qjs";
 		$mwJS = __DIR__ . "/mw.js";
 
 		// not really safe here but ah POC!
@@ -47,19 +47,27 @@ class JavaScriptEngine extends ScribuntoEngineBase {
 	}
 
 	/**
-	 * Query QuickJS and get the response back!
+	 * Send a payload to QuickJS - this is used to A) first send the module for evaluation,
+	 * and also to return a response if QuickJS needed extra information (ie, if the user called frame.getParent() )
 	 * @param array $payload
-	 * @return mixed
+	 * @return void [writes to pipe]
 	 */
-	public function queryQuickJS( array $payload ): mixed
-	{
-		// must end with a new line or QuickJS has a panic attack for some reason?!
+	public function send( array $payload ): void {
 		$json = json_encode( $payload ) . "\n";
-
 		fwrite( $this->pipes[0], $json );
 		fflush( $this->pipes[0] );
+	}
 
+	/**
+	 * Receive a response from QuickJS
+	 * @return ?array
+	 */
+	public function receive(): ?array {
 		$response = fgets( $this->pipes[1] );
+		if ( $response === false ) {
+			// pipe died or process closed :(
+			return null;
+		}
 		return json_decode( $response, true );
 	}
 

@@ -26,20 +26,45 @@ function main() {
 
 				// mock Scribunto 'frame' object - this probably needs some work
 				let frame = {
-					args: request.args || {}
-				}
+					args: request.args || {},
+
+					// lua's frame:getParent()
+					// @TODO: investigate whether Lua returns any other stuff except the args
+					// https://www.mediawiki.org/wiki/Extension:Scribunto/Lua_reference_manual#frame:getParent
+					// indicates that we can only get the arguments?!
+					getParent: function() {
+						let callRequest = JSON.stringify( {
+							type: "call",
+							func: "getParentArgs"
+						} );
+
+						std.out.printf( "%s\n", callRequest );
+						std.out.flush();
+
+						let mwResponseLine = std.in.getline();
+						let mwResponse = JSON.parse( mwResponseLine );
+
+						if ( mwResponse.status === "error" ) {
+							throw new Error( mwResponse.error );
+						}
+
+						return {
+							args: mwResponse.result || {}
+						};
+					}
+				};
 
 				result = exports[ request.function ]( frame );
 			}
 
-			let response = JSON.stringify( { success: true, result: result } );
+			let response = JSON.stringify( { type: "return", success: true, result: result } );
 			std.out.printf( "%s\n", response );
 
 			// flush the buffer - PHP hangs forever waiting for data that is stuck in the pipe otherwise
 			std.out.flush();
 
 		} catch ( e ) {
-			let errResponse = JSON.stringify( { success: false, error: e.toString() } );
+			let errResponse = JSON.stringify( { type: "return", success: false, error: e.toString() } );
 			std.out.printf( "%s\n", errResponse );
 			std.out.flush();
 		}

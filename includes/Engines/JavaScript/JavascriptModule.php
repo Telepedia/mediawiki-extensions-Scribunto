@@ -32,24 +32,55 @@ class JavascriptModule extends ScribuntoModuleBase {
 		/** @var JavaScriptEngine $engine */
 		$engine = $this->getEngine();
 
-		// get the args - note, this will only be the args passed to the current frame;
-		// inside the module the user must call frame.getParent() to get the parent frame
-		// and then call .getArgs() on that
-		$args = $frame->getArguments();
-
-		$payload = [
+		$engine->send( [
 			"action" => "invoke",
 			"code" => $this->jsCode,
 			"function" => $name,
-			"args" => $args,
-		];
+			"args" => $frame->getArguments()
+		] );
 
-		$response = $engine->queryQuickJS( $payload );
+		while ( true ) {
+			$response = $engine->receive();
 
-		if ( !$response['success'] ) {
-			throw new ScribuntoException( "JavaScript error: " . $response['error'] );
+			if ( !$response ) {
+				throw new ScribuntoException( "JavaScript process exited unexpectedly." );
+			}
+
+			// the first scenario is that QuickJS finished its execution without requiring any further input from
+			// MediaWiki; if so, we can simply return the result back to MediaWiki
+			if ( $response['type'] === 'return' ) {
+				if ( !$response['success'] ) {
+					throw new ScribuntoException( "JavaScript error: " . $response['error'] );
+				}
+				return $response['result'];
+			}
+
+			// the second scenario is that QuickJS requested further information via a callback and MediaWiki needs
+			// to do some processing and return the response back - after that, we will enter the loop again until
+			// we hit $response['type'] === 'return'
+			elseif ( $response['type'] === 'call' ) {
+				$func = $response['func'];
+
+				if ( $func === 'getParentArgs' ) {
+					$parentFrame = $frame->parent;
+				}
+
+				$parentArgs = [];
+
+				if ( $parentFrame ) {
+					$parentArgs = $parentFrame->getArguments();
+				}
+
+				$engine->send( [
+					'status' => 'ok',
+					'result' => $parentArgs
+				] );
+			} else {
+				$engine->send( [
+					'status' => 'error',
+					'error' => "Unknown or unsupported PHP function: $func"
+				] );
+			}
 		}
-
-		return $response['result'];
 	}
 }
